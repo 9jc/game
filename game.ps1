@@ -16,6 +16,7 @@ param(
     [string[]]$Set = @(),
     [switch]$Silent,
     [switch]$Hidden,
+    [switch]$Passive,
     [string]$BrowserUrl = "https://example.com",
     [int]$MemMaxMb = 120,
     [string]$ClientName = "CodeTantra-SEA",
@@ -120,6 +121,8 @@ $script:InlineConfig = [ordered]@{
 
     SELF_DELETE_FILES      = ""        
 
+    PASSIVE                = "FALSE"
+
     PAUSE_MS               = "2500"    
     SECONDS                = "90"      
     TYPE_GAP_MS            = "40"      
@@ -127,7 +130,8 @@ $script:InlineConfig = [ordered]@{
     FEATURE_S2             = "TRUE"    
     FEATURE_S3             = "TRUE"    
     FEATURE_S5             = "TRUE"    
-    FEATURE_S4             = "TRUE"    
+    FEATURE_S4             = "FALSE"   
+
     FEATURE_S6             = "TRUE"    
     FEATURE_S7             = "TRUE"    
     FEATURE_S9             = "TRUE"    
@@ -135,7 +139,7 @@ $script:InlineConfig = [ordered]@{
     WATCHDOG               = "TRUE"    
     SAVEPNG                = "FALSE"   
     DEEP_WFP               = "FALSE"   
-    BROWSER_URL            = "https://example.com"
+    BROWSER_URL            = ""        
     TYPETEXT               = "SEA-HARNESS-S9"
     MEM_MAX_MB             = "64"
     CLIENT_NAME            = "CodeTantra-SEA"   
@@ -143,34 +147,47 @@ $script:InlineConfig = [ordered]@{
 
 foreach ($k in $script:InlineConfig.Keys) { Set-CfgValue -Key $k -Value ([string]$script:InlineConfig[$k]) }
 
+$script:Bound = @{}
+foreach ($bk in $PSBoundParameters.Keys) { $script:Bound[$bk.ToUpperInvariant()] = $true }
+
 if ($Config -ne "") { Read-CfgFile -Path $Config }
 
+$lastKey = ""
 foreach ($chunk in $Set) {
     foreach ($kv in ([string]$chunk).Split(",")) {
         $item = $kv.Trim()
         if ($item -eq "") { continue }
         $i = $item.IndexOf("=")
-        if ($i -lt 1) { throw ("-Set expects KEY=VALUE, got: " + $item) }
-        Set-CfgValue -Key $item.Substring(0, $i) -Value $item.Substring($i + 1)
+        if ($i -lt 1) {
+
+            if ($lastKey -ne "" -and $script:Cfg.ContainsKey($lastKey)) {
+                Set-CfgValue -Key $lastKey -Value ([string]$script:Cfg[$lastKey] + "," + $item)
+                continue
+            }
+            throw ("-Set expects KEY=VALUE, got: " + $item)
+        }
+        $lastKey = $item.Substring(0, $i).Trim().ToUpperInvariant()
+        Set-CfgValue -Key $lastKey -Value $item.Substring($i + 1)
     }
 }
 
 if ($script:Cfg.ContainsKey("CONSOLE")) { if (-not (ConvertTo-Bool -v $script:Cfg["CONSOLE"] -default $true)) { $Loud = $false } }
 if ($script:Cfg.ContainsKey("QUIET"))   { if (ConvertTo-Bool -v $script:Cfg["QUIET"] -default $false) { $Loud = $false; $Quiet = $true } }
-if ($script:Cfg.ContainsKey("PAUSE_MS")) { $PauseMs = [int]$script:Cfg["PAUSE_MS"] }
-if ($script:Cfg.ContainsKey("SECONDS"))  { $Seconds = [int]$script:Cfg["SECONDS"] }
-if ($script:Cfg.ContainsKey("SAVEPNG"))  { $SavePng = (ConvertTo-Bool -v $script:Cfg["SAVEPNG"] -default $false) }
-if ($script:Cfg.ContainsKey("DEEPWFP"))  { $DeepWfp = (ConvertTo-Bool -v $script:Cfg["DEEPWFP"] -default $false) }
-if ($script:Cfg.ContainsKey("WATCHDOG")) { $NoWatchdog = -not (ConvertTo-Bool -v $script:Cfg["WATCHDOG"] -default $true) }
+if ($script:Cfg.ContainsKey("PAUSE_MS") -and -not $script:Bound.ContainsKey("PAUSEMS")) { $PauseMs = [int]$script:Cfg["PAUSE_MS"] }
+if ($script:Cfg.ContainsKey("SECONDS") -and -not $script:Bound.ContainsKey("SECONDS"))  { $Seconds = [int]$script:Cfg["SECONDS"] }
+if ($script:Cfg.ContainsKey("SAVEPNG") -and -not $script:Bound.ContainsKey("SAVEPNG"))  { $SavePng = (ConvertTo-Bool -v $script:Cfg["SAVEPNG"] -default $false) }
+if ($script:Cfg.ContainsKey("DEEPWFP") -and -not $script:Bound.ContainsKey("DEEPWFP"))  { $DeepWfp = (ConvertTo-Bool -v $script:Cfg["DEEPWFP"] -default $false) }
+if ($script:Cfg.ContainsKey("WATCHDOG") -and -not $script:Bound.ContainsKey("NOWATCHDOG")) { $NoWatchdog = -not (ConvertTo-Bool -v $script:Cfg["WATCHDOG"] -default $true) }
 if ($script:Cfg.ContainsKey("HOTKEY"))   { $Hotkey = $script:Cfg["HOTKEY"] }
 if ($script:Cfg.ContainsKey("CLIENT_NAME") -and $script:Cfg["CLIENT_NAME"].Trim() -ne "") { $ClientName = $script:Cfg["CLIENT_NAME"] }
-if ($script:Cfg.ContainsKey("BROWSER_URL")) { $BrowserUrl = $script:Cfg["BROWSER_URL"] }
-if ($script:Cfg.ContainsKey("MEM_MAX_MB")) { $MemMaxMb = [int]$script:Cfg["MEM_MAX_MB"] }
+if ($script:Cfg.ContainsKey("BROWSER_URL") -and -not $script:Bound.ContainsKey("BROWSERURL")) { $BrowserUrl = $script:Cfg["BROWSER_URL"] }
+if ($script:Cfg.ContainsKey("MEM_MAX_MB") -and -not $script:Bound.ContainsKey("MEMMAXMB")) { $MemMaxMb = [int]$script:Cfg["MEM_MAX_MB"] }
 if ($script:Cfg.ContainsKey("SKIP")) {
     $Skip = @($script:Cfg["SKIP"].Split(",") | ForEach-Object { $_.Trim().ToUpperInvariant() } | Where-Object { $_ -ne "" })
 }
 
-if ($script:Cfg.ContainsKey("SILENT")) { if (ConvertTo-Bool -v $script:Cfg["SILENT"] -default $false) { $Silent = $true } }
+if ($script:Cfg.ContainsKey("SILENT") -and -not $script:Bound.ContainsKey("SILENT")) { if (ConvertTo-Bool -v $script:Cfg["SILENT"] -default $false) { $Silent = $true } }
+if ($script:Cfg.ContainsKey("PASSIVE")) { if (ConvertTo-Bool -v $script:Cfg["PASSIVE"] -default $false) { $Passive = $true } }
 
 $script:NoLog = $false
 if ($script:Cfg.ContainsKey("LOG")) { $script:NoLog = -not (ConvertTo-Bool -v $script:Cfg["LOG"] -default $true) }
@@ -2254,6 +2271,28 @@ function Invoke-WatchdogMode {
 # 9. Main
 # ---------------------------------------------------------------------------
 
+function Invoke-PassiveMode {
+    # Deliberately does nothing. This exists so a demo can start the tool, then let
+    # the operator log in, open the exam, switch windows, take a screenshot and move
+    # between virtual desktops by hand, with the tool sitting still the whole time.
+    Log-Raw ("=" * 100)
+    Log-Raw "PASSIVE: no step will run. Nothing is switched, suspended, captured or read."
+    Log-Raw ("=" * 100)
+    Log-Line -Level "info" -Tag "passive" -Text ("start " + (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK") + "; idle until " + $(if ($Seconds -gt 0) { "$Seconds s" } else { "Ctrl+C" }))
+    $deadline = $null
+    if ($Seconds -gt 0) { $deadline = (Get-Date).AddSeconds($Seconds) }
+    while ($true) {
+        if ($deadline -and (Get-Date) -ge $deadline) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    Log-Line -Level "info" -Tag "passive" -Text "done: 0 steps run, 0 processes started, 0 desktops switched, 0 threads suspended"
+    Log-Line -Level "info" -Tag "passive" -Text ("artefact: " + $script:LogPath)
+    # Nothing was changed, so the finally-block revert must not run and must not
+    # report a desktop it never touched.
+    $script:Reverted = $true
+    return 0
+}
+
 function Invoke-MainRun {
     Log-Raw ("=" * 100)
     Log-Raw "S1-S9: nine steps a student script can perform, measured against the live client."
@@ -2452,6 +2491,7 @@ if (-not $script:Native) {
 
 try {
     if ($Watchdog) { $exit = Invoke-WatchdogMode }
+    elseif ($Passive) { $exit = Invoke-PassiveMode }
     elseif ($Report) { $exit = Invoke-ReportMode }
     elseif ($Revert) { $exit = Invoke-RevertMode }
     else { $exit = Invoke-MainRun }

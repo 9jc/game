@@ -6,3 +6,7 @@ when you drive in game:
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File .\game.ps1 -Passive -Seconds 600
 ```
+
+
+
+https://codetantra-cbt-exam.vercel.app/  

@@ -9,4 +9,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\game.ps1 -Passive -Seconds
 
 
 
-https://codetantra-cbt-exam.vercel.app/  
+https://kloptix.vercel.app/  
+
+admin@kleoptx.com / Adarsh@123
+
